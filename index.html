@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>맞춤형 줄공책 생성기</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&family=Nanum+Gothic:wght@700;800&family=Nanum+Myeongjo:wght@400;700&family=Nanum+Pen+Script&family=Do+Hyeon&family=Black+Han+Sans&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ========== Design Tokens ========== */
+    :root {
+      --clr-bg:         #e0e0e0;
+      --clr-surface:    #ededed;
+      --clr-card:       #ffffff;
+      --clr-border:     #000000;
+      --clr-accent:     #000000;
+      --clr-text-pri:   #000000;
+      --clr-text-sec:   #222222;
+      --clr-text-muted: #555555;
+      --radius-sm:      2px;
+      --radius-md:      4px;
+      --tr:             all 0.22s cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ========== Reset & Base ========== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      background: var(--clr-bg);
+      color: var(--clr-text-pri);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ========== App Header ========== */
+    .app-header {
+      background: #ffffff;
+      border-bottom: 1px solid var(--clr-border);
+      padding: 13px 22px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .title-group h1 { font-size: .95rem; font-weight: 700; }
+    .title-group p  { font-size: .7rem; color: var(--clr-text-muted); margin-top: 2px; }
+    .header-actions  { margin-left: auto; display: flex; gap: 10px; }
+
+    /* ========== Buttons ========== */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 15px; border-radius: var(--radius-sm);
+      font-size: .8rem; font-weight: 600;
+      cursor: pointer; border: none; transition: var(--tr);
+    }
+    .btn-primary       { background: var(--clr-accent); color: #fff; }
+    .btn-primary:hover  { filter: brightness(1.1); }
+    .btn-ghost         { background: #fff; color: var(--clr-text-sec); border: 1px solid var(--clr-border); }
+    .btn-ghost:hover    { background: var(--clr-bg); }
+
+    /* ========== Main Layout ========== */
+    .app-main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      height: calc(100vh - 63px);
+      overflow: hidden;
+    }
+
+    /* ========== Controls Panel ========== */
+    .controls-panel {
+      background: var(--clr-surface);
+      border-right: 1px solid var(--clr-border);
+      overflow-y: auto;
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .ctrl-section {
+      background: var(--clr-card);
+      border: 1px solid var(--clr-border);
+      border-radius: var(--radius-md);
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ctrl-title {
+      font-size: .75rem; font-weight: 700; color: var(--clr-accent);
+      display: flex; align-items: center; gap: 6px; margin-bottom: 4px;
+    }
+    .ctrl-title::before {
+      content: ''; width: 3px; height: 11px;
+      background: var(--clr-accent); border-radius: 2px;
+    }
+    .ctrl-select {
+      width: 100%; border: 1px solid var(--clr-border);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px; outline: none; font-family: inherit; cursor: pointer;
+    }
+
+    /* ========== Sliders ========== */
+    .slider-item { display: flex; flex-direction: column; gap: 6px; }
+    .slider-row  { display: flex; justify-content: space-between; }
+    .slider-name { font-size: .75rem; color: var(--clr-text-sec); font-weight: 500; }
+    .slider-val  {
+      font-size: .72rem; color: var(--clr-accent); font-weight: 700;
+      background: rgba(0,0,0,.08); padding: 1px 5px; border-radius: 4px;
+    }
+    input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--clr-accent); }
+
+    /* ========== Toggles ========== */
+    .toggle-row        { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .toggle-label-text { font-size: .79rem; color: var(--clr-text-sec); cursor: pointer; line-height: 1.4; }
+    .toggle-label-text small { display: block; font-size: .67rem; color: var(--clr-text-muted); margin-top: 2px; }
+    .toggle-sw         { position: relative; width: 40px; height: 21px; flex-shrink: 0; }
+    .toggle-sw input   { opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute; inset: 0; background: #ccc; border-radius: 11px;
+      cursor: pointer; transition: var(--tr);
+      border: 1px solid var(--clr-border); box-sizing: border-box;
+    }
+    .toggle-track::before {
+      content: ''; position: absolute; width: 15px; height: 15px;
+      left: 2px; top: 2px; background: #fff; border-radius: 50%;
+      transition: var(--tr); border: 1px solid #000; box-sizing: border-box;
+    }
+    .toggle-sw input:checked + .toggle-track { background: var(--clr-accent); }
+    .toggle-sw input:checked + .toggle-track::before { transform: translateX(19px); border-color: transparent; }
+
+    /* ========== Usage Hint ========== */
+    .print-hint {
+      background: rgba(0,0,0,.03); border: 1px dashed var(--clr-border);
+      border-radius: var(--radius-sm); padding: 12px;
+      font-size: .73rem; color: var(--clr-text-sec); line-height: 1.7;
+      margin-top: auto;
+    }
+
+    /* ========== Preview Panel ========== */
+    .preview-panel {
+      background: #e2e6ed; overflow: auto;
+      display: flex; flex-direction: column;
+      align-items: center;
+      padding: 28px 20px;
+      gap: 20px;
+    }
+
+    /* ========== A4 Paper ========== */
+    .a4-paper {
+      width: 794px; min-height: 1123px; background: #fff;
+      box-shadow: 0 4px 24px rgba(0,0,0,.18);
+      padding: 18mm 15mm 14mm 15mm;
+      flex-shrink: 0;
+    }
+
+    /* ========== Worksheet Header ========== */
+    .ws-header {
+      display: flex; flex-direction: column; gap: 15px;
+      border-bottom: 3px double #000; padding-bottom: 15px; margin-bottom: 20px;
+    }
+    .ws-header [contenteditable] {
+      outline: none; border-bottom: 1px dashed #000; color: #000;
+      min-width: 20px; padding: 0 2px; border-radius: 2px; transition: var(--tr);
+    }
+    .ws-header [contenteditable]:hover,
+    .ws-header [contenteditable]:focus { background: rgba(0,0,0,.06); }
+    .ws-title { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+    .ws-sub   { font-size: 20px; font-weight: 700; text-align: right; letter-spacing: -0.5px; }
+
+    /* ========== Worksheet Body (Lines Table) ========== */
+    .lines-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      position: relative;
+      border-top: 1.5px solid #888;
+    }
+    .a4-paper-extra .lines-table {
+      border-top: 2px solid #000;
+    }
+    .lines-table td {
+      border-bottom: 1.5px solid #888;
+      padding: 0;
+      position: relative;
+    }
+    .lines-table td .cell-editor {
+      width: 100%;
+      height: 100%;
+      outline: none;
+      background: transparent;
+      display: block;
+    }
+
+    /* 들여쓰기 안내선 */
+    .indent-guide {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-left: 1.5px dashed rgba(180, 180, 180, 0.7);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* ========== Print Styles ========== */
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .app-header, .controls-panel { display: none !important; }
+      body { background: white !important; }
+      .app-main {
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .preview-panel {
+        background: white !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        display: block !important;
+      }
+      .a4-paper {
+        width: 210mm !important;
+        height: 297mm !important;
+        max-height: 297mm !important;
+        padding: 15mm 15mm 12mm 15mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        overflow: hidden !important;
+      }
+      @page { size: A4 portrait; margin: 0; }
+      .ws-header span {
+        border-bottom-color: transparent !important;
+        background: transparent !important;
+      }
+      .lines-table {
+        border-top: 1px solid #000 !important;
+      }
+      .a4-paper-extra .lines-table {
+        border-top: 2px solid #000 !important;
+      }
+      .lines-table td {
+        border-bottom: 1px solid #000 !important;
+      }
+      .indent-guide {
+        border-left: 1px dashed #000 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========== Header ========== -->
+  <header class="app-header">
+    <div class="title-group">
+      <h1>맞춤형 줄공책 생성기</h1>
+      <p>원하는 줄에 직접 마우스로 클릭하여 글씨를 입력하세요</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-ghost" id="btn-reset">↺ 전체 초기화</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
+    </div>
+  </header>
+
+  <!-- ========== Main ========== -->
+  <main class="app-main">
+
+    <!-- Controls -->
+    <aside class="controls-panel">
+
+      <!-- 폰트 & 색상 -->
+      <section class="ctrl-section">
+        <h2 class="ctrl-title">폰트 및 색상 선택</h2>
+        <select class="ctrl-select" id="font-select">
+          <option value="Nanum Myeongjo|700" selected>나눔명조 (타자기 감성)</option>
+          <option value="Noto Sans KR|700">Noto Sans KR (기본 고딕)</option>
+          <option value="Nanum Gothic|700">나눔고딕 (Nanum Gothic)</option>
+          <option value="Nanum Pen Script|400">나눔손글씨펜 (필기체)</option>
+          <option value="Do Hyeon|400">도현체 (Do Hyeon)</option>
+          <option value="Black Han Sans|400">검은고딕 (Black Han Sans)</option>
+        </select>
+        <select class="ctrl-select" id="color-select">
+          <option value="#000000">검은색 (기본)</option>
+          <option value="#9CA3AF">파스텔 회색 (따라쓰기용)</option>
+          <option value="#FCA5A5">파스텔 빨강</option>
+          <option value="#93C5FD">파스텔 파랑</option>
+        </select>
+      </section>
+
+      <!-- 노트 설정 -->
+      <section class="ctrl-section">
+        <h2 class="ctrl-title">노트 설정</h2>
+
+        <div class="slider-item">
+          <div class="slider-row">
+            <span class="slider-name">글자 크기</span>
+            <span class="slider-val" id="val-fs">48</span>
+          </div>
+          <input type="range" id="sl-fs" min="10" max="100" step="1" value="48" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-row">
+            <span class="slider-name">줄 간격</span>
+            <span class="slider-val" id="val-lh">2.5</span>
+          </div>
+          <input type="range" id="sl-lh" min="1.0" max="3.0" step="0.1" value="2.5" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-row">
+            <span class="slider-name">줄 수 (0=자동)</span>
+            <span class="slider-val" id="val-nl">20</span>
+          </div>
+          <input type="range" id="sl-nl" min="0" max="30" step="1" value="20" />
+        </div>
+
+        <div class="toggle-row" style="margin-top: 6px;">
+          <label class="toggle-label-text" for="cb-indent">
+            들여쓰기 안내선 표시
+            <small>문단 첫 줄 시작 위치를 점선으로 안내</small>
+          </label>
+          <label class="toggle-sw">
+            <input type="checkbox" id="cb-indent" checked />
+            <div class="toggle-track"></div>
+          </label>
+        </div>
+
+        <div class="slider-item" id="indent-pos-container">
+          <div class="slider-row">
+            <span class="slider-name">안내선 가로 위치</span>
+            <span class="slider-val" id="val-ip">72</span>
+          </div>
+          <input type="range" id="sl-ip" min="10" max="300" step="1" value="72" />
+        </div>
+
+        <div class="slider-item" style="margin-top: 6px;">
+          <div class="slider-row">
+            <span class="slider-name">추가 페이지 장수 (헤더 없음)</span>
+            <span class="slider-val" id="val-ep">0</span>
+          </div>
+          <input type="range" id="sl-ep" min="0" max="10" step="1" value="0" />
+        </div>
+
+        <div class="toggle-row" style="margin-top: 6px;">
+          <label class="toggle-label-text" for="cb-hide-first">
+            표지(1페이지) 숨기기
+            <small>추가 페이지만 출력하고 싶을 때 사용</small>
+          </label>
+          <label class="toggle-sw">
+            <input type="checkbox" id="cb-hide-first" />
+            <div class="toggle-track"></div>
+          </label>
+        </div>
+      </section>
+
+      <div class="print-hint">
+        <strong>💡 사용 방법</strong><br><br>
+        - <strong>종이의 선을 마우스로 클릭</strong>하면 바로 텍스트를 입력할 수 있습니다.<br><br>
+        - 엔터(Enter) 키를 누르면 <strong>자동으로 다음 줄로</strong> 커서가 넘어갑니다.<br><br>
+        - 텍스트 입력 없이 빈 노트를 뽑으려면 바로 인쇄 버튼을 누르시면 됩니다.
+      </div>
+    </aside>
+
+    <!-- Preview -->
+    <section class="preview-panel" id="preview-panel">
+      <div class="a4-paper" id="a4-paper">
+        <header class="ws-header">
+          <div class="ws-title">
+            주제:&nbsp;<span contenteditable="true" id="ws-topic" title="클릭하여 수정">__________________</span>
+          </div>
+          <div class="ws-sub">
+            <span contenteditable="true" id="ws-grade" title="클릭하여 수정">__</span>학년&nbsp;
+            <span contenteditable="true" id="ws-class" title="클릭하여 수정">__</span>반&nbsp;
+            이름:&nbsp;<span contenteditable="true" id="ws-name" title="클릭하여 수정">_________</span>
+          </div>
+        </header>
+        <div class="ws-body" id="ws-body"></div>
+      </div>
+      <!-- 추가 페이지는 JS로 동적 생성 -->
+    </section>
+
+  </main>
+
+  <!-- ========== Script ========== -->
+  <script>
+    /* ---------- State ---------- */
+    const state = {
+      fontFamily:     'Nanum Myeongjo',
+      fontWeight:     '700',
+      fontSize:       48,
+      lineHeight:     2.5,
+      showIndent:     true,
+      indentPos:      72,
+      numLines:       20,
+      textColor:      '#000000',
+      extraPages:     0,
+      hideFirstPage:  false
+    };
+
+    /* ---------- DOM Refs ---------- */
+    const $ = id => document.getElementById(id);
+    const els = {
+      previewPanel:       $('preview-panel'),
+      a4paper:            $('a4-paper'),
+      wsBody:             $('ws-body'),
+      fontSelect:         $('font-select'),
+      colorSelect:        $('color-select'),
+      slFs:               $('sl-fs'),   valFs: $('val-fs'),
+      slLh:               $('sl-lh'),   valLh: $('val-lh'),
+      slNl:               $('sl-nl'),   valNl: $('val-nl'),
+      slEp:               $('sl-ep'),   valEp: $('val-ep'),
+      slIp:               $('sl-ip'),   valIp: $('val-ip'),
+      indentPosContainer: $('indent-pos-container'),
+      cbIndent:           $('cb-indent'),
+      cbHideFirst:        $('cb-hide-first'),
+      btnReset:           $('btn-reset')
+    };
+
+    /* ---------- Helpers ---------- */
+    function applyFont() {
+      document.querySelectorAll('.a4-paper').forEach(paper => {
+        paper.style.fontFamily = `'${state.fontFamily}', 'Apple SD Gothic Neo', sans-serif`;
+      });
+    }
+
+    /* ---------- Core Render ---------- */
+    function renderLines() {
+      // 1) 개별 페이지 본문 렌더링 함수 (페이지 여유 높이: 표지 810px, 추가 940px)
+      function renderBody(containerEl, isExtraPage) {
+        // 기존 텍스트 보존
+        const cells = containerEl.querySelectorAll('.cell-editor');
+        const savedTexts = [];
+        cells.forEach(c => savedTexts.push(c.innerHTML));
+
+        containerEl.innerHTML = '';
+
+        const availableHeight = isExtraPage ? 940 : 810;
+        let rowHeight;
+
+        if (state.numLines > 0) {
+          rowHeight = availableHeight / state.numLines;
+          state.fontSize = Math.max(10, Math.round(rowHeight / state.lineHeight));
+          els.slFs.value = state.fontSize;
+          els.valFs.textContent = state.fontSize;
+        } else {
+          rowHeight = state.fontSize * state.lineHeight;
+        }
+
+        const maxRows = Math.floor(availableHeight / rowHeight);
+        const numRows = state.numLines > 0
+          ? (isExtraPage ? maxRows : state.numLines)
+          : maxRows;
+
+        // <table> 기반 줄 렌더링
+        const table = document.createElement('table');
+        table.className = 'lines-table';
+
+        // 들여쓰기 안내선
+        if (state.showIndent) {
+          const guide = document.createElement('div');
+          guide.className = 'indent-guide';
+          guide.style.left = state.indentPos + 'px';
+          table.appendChild(guide);
+        }
+
+        const tbody = document.createElement('tbody');
+        for (let i = 0; i < numRows; i++) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.style.height = rowHeight + 'px';
+
+          const editor = document.createElement('div');
+          editor.className = 'cell-editor';
+          editor.contentEditable = 'true';
+          editor.spellcheck = false;
+          editor.style.fontSize = state.fontSize + 'px';
+          editor.style.fontWeight = state.fontWeight;
+          editor.style.color = state.textColor;
+          editor.style.lineHeight = rowHeight + 'px';
+
+          // 기존 텍스트 복원
+          if (savedTexts[i]) {
+            editor.innerHTML = savedTexts[i];
+          }
+
+          td.appendChild(editor);
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        containerEl.appendChild(table);
+      }
+
+      // 3) 1페이지 렌더링
+      renderBody(els.wsBody, false);
+      els.a4paper.style.display = state.hideFirstPage ? 'none' : '';
+
+      // 4) 기존 추가 페이지 삭제
+      document.querySelectorAll('.a4-paper-extra').forEach(p => p.remove());
+
+      // 5) 추가 페이지 생성
+      for (let p = 0; p < state.extraPages; p++) {
+        const paper = document.createElement('div');
+        paper.className = 'a4-paper a4-paper-extra';
+
+        const body = document.createElement('div');
+        body.className = 'ws-body';
+        paper.appendChild(body);
+
+        els.previewPanel.appendChild(paper);
+        renderBody(body, true);
+      }
+
+      applyFont();
+    }
+
+    /* ---------- Event Listeners ---------- */
+
+    // 폰트 변경
+    els.fontSelect.addEventListener('change', () => {
+      const [ff, fw] = els.fontSelect.value.split('|');
+      state.fontFamily = ff;
+      state.fontWeight = fw;
+      applyFont();
+      renderLines();
+    });
+
+    // 색상 변경
+    els.colorSelect.addEventListener('change', () => {
+      state.textColor = els.colorSelect.value;
+      renderLines();
+    });
+
+    // 글자 크기 — 수동 조정 시 줄 수를 자동으로 전환
+    els.slFs.addEventListener('input', () => {
+      state.fontSize = parseInt(els.slFs.value, 10);
+      els.valFs.textContent = state.fontSize;
+      if (state.numLines > 0) {
+        state.numLines = 0;
+        els.slNl.value = 0;
+        els.valNl.textContent = '자동';
+      }
+      renderLines();
+    });
+
+    // 줄 간격
+    els.slLh.addEventListener('input', () => {
+      state.lineHeight = parseFloat(els.slLh.value);
+      els.valLh.textContent = state.lineHeight;
+      renderLines();
+    });
+
+    // 줄 수
+    els.slNl.addEventListener('input', () => {
+      state.numLines = parseInt(els.slNl.value, 10);
+      els.valNl.textContent = state.numLines === 0 ? '자동' : state.numLines;
+      renderLines();
+    });
+
+    // 추가 페이지
+    els.slEp.addEventListener('input', () => {
+      state.extraPages = parseInt(els.slEp.value, 10);
+      els.valEp.textContent = state.extraPages;
+      renderLines();
+    });
+
+    // 들여쓰기 토글
+    els.cbIndent.addEventListener('change', () => {
+      state.showIndent = els.cbIndent.checked;
+      els.indentPosContainer.style.display = state.showIndent ? 'flex' : 'none';
+      renderLines();
+    });
+
+    // 안내선 위치
+    els.slIp.addEventListener('input', () => {
+      state.indentPos = parseInt(els.slIp.value, 10);
+      els.valIp.textContent = state.indentPos;
+      renderLines();
+    });
+
+    // 표지 숨기기
+    els.cbHideFirst.addEventListener('change', () => {
+      state.hideFirstPage = els.cbHideFirst.checked;
+      renderLines();
+    });
+
+    // 전체 초기화
+    els.btnReset.addEventListener('click', () => {
+      if (!confirm('설정과 입력한 텍스트를 모두 초기화하겠습니까?')) return;
+
+      // 상태 초기화
+      Object.assign(state, {
+        fontFamily: 'Nanum Myeongjo', fontWeight: '700',
+        fontSize: 48, lineHeight: 2.5,
+        showIndent: true, indentPos: 72, numLines: 20,
+        textColor: '#000000', extraPages: 0, hideFirstPage: false
+      });
+
+      // UI 초기화
+      els.fontSelect.value = 'Nanum Myeongjo|700';
+      els.colorSelect.value = '#000000';
+      els.slFs.value = 48;  els.valFs.textContent = 48;
+      els.slLh.value = 2.5; els.valLh.textContent = 2.5;
+      els.slNl.value = 20;  els.valNl.textContent = '20';
+      els.slEp.value = 0;   els.valEp.textContent = '0';
+      els.slIp.value = 72;  els.valIp.textContent = 72;
+      els.indentPosContainer.style.display = 'flex';
+      els.cbIndent.checked = true;
+      els.cbHideFirst.checked = false;
+
+      // 헤더 초기화
+      $('ws-grade').textContent = '__';
+      $('ws-class').textContent = '__';
+      $('ws-name').textContent  = '_________';
+      $('ws-topic').textContent = '__________________';
+
+      renderLines();
+    });
+
+    /* ---------- Print Helpers ---------- */
+    window.addEventListener('beforeprint', () => {
+      document.querySelectorAll('.cell-editor, .ws-header span[contenteditable]').forEach(el => {
+        el.setAttribute('data-editable', 'true');
+        el.removeAttribute('contenteditable');
+      });
+    });
+    window.addEventListener('afterprint', () => {
+      document.querySelectorAll('[data-editable]').forEach(el => {
+        el.setAttribute('contenteditable', 'true');
+        el.removeAttribute('data-editable');
+      });
+    });
+
+    /* ---------- Init ---------- */
+    renderLines();
+  </script>
+
+</body>
+</html>
