@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>줄노트 생성기</title>
+  <title>맞춤형 줄공책 생성기</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -144,7 +144,22 @@
       background: rgba(0,0,0,.03); border: 1px dashed var(--clr-border);
       border-radius: var(--radius-sm); padding: 12px;
       font-size: .73rem; color: var(--clr-text-sec); line-height: 1.7;
+    }
+
+    /* ========== Version Info ========== */
+    .version-info {
+      font-size: .68rem; color: var(--clr-text-muted);
       margin-top: auto;
+      padding: 4px;
+      text-align: right;
+    }
+    .version-info a {
+      color: var(--clr-text-muted);
+      text-decoration: underline;
+      transition: var(--tr);
+    }
+    .version-info a:hover {
+      color: var(--clr-text-pri);
     }
 
     /* ========== Preview Panel ========== */
@@ -183,7 +198,6 @@
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      position: relative;
       border-top: 1.5px solid #888;
     }
     .a4-paper-extra .lines-table {
@@ -200,6 +214,11 @@
       outline: none;
       background: transparent;
       display: block;
+    }
+
+    /* 줄 영역 래퍼 */
+    .lines-wrapper {
+      position: relative;
     }
 
     /* 들여쓰기 안내선 */
@@ -268,12 +287,12 @@
   <!-- ========== Header ========== -->
   <header class="app-header">
     <div class="title-group">
-      <h1>줄노트 생성기</h1>
+      <h1>맞춤형 줄공책 생성기</h1>
       <p>원하는 줄에 직접 마우스로 클릭하여 글씨를 입력하세요</p>
     </div>
     <div class="header-actions">
       <button class="btn btn-ghost" id="btn-reset">↺ 전체 초기화</button>
-      <button class="btn btn-primary" onclick="window.print()"> 인쇄 </button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
     </div>
   </header>
 
@@ -372,8 +391,12 @@
       <div class="print-hint">
         <strong>💡 사용 방법</strong><br><br>
         - <strong>종이의 선을 마우스로 클릭</strong>하면 바로 텍스트를 입력할 수 있습니다.<br><br>
-        - 엔터(Enter) 키를 누르면 <strong>자동으로 다음 줄로</strong> 커서가 넘어갑니다.<br><br>
+        - 엔터(Enter) 키를 누르면 <strong>자동으로 다음 줄로</strong> 커서가 넘어갑니다. (Shift+Enter: 셀 내 줄바꿈)<br><br>
         - 텍스트 입력 없이 빈 노트를 뽑으려면 바로 인쇄 버튼을 누르시면 됩니다.
+      </div>
+
+      <div class="version-info">
+        VER 1.2.0 <a href="http://bit.ly/4vNEctw" target="_blank" rel="noopener">@덕춘</a>
       </div>
     </aside>
 
@@ -441,43 +464,53 @@
 
     /* ---------- Core Render ---------- */
     function renderLines() {
-      // 1) 개별 페이지 본문 렌더링 함수 (페이지 여유 높이: 표지 810px, 추가 940px)
-      function renderBody(containerEl, isExtraPage) {
-        // 기존 텍스트 보존
-        const cells = containerEl.querySelectorAll('.cell-editor');
-        const savedTexts = [];
-        cells.forEach(c => savedTexts.push(c.innerHTML));
+      // 글자 크기 / 줄 높이를 1페이지 기준으로 한 번만 계산 (Bug #3 fix)
+      let rowHeight;
+      if (state.numLines > 0) {
+        rowHeight = 810 / state.numLines;
+        state.fontSize = Math.max(10, Math.round(rowHeight / state.lineHeight));
+        els.slFs.value = state.fontSize;
+        els.valFs.textContent = state.fontSize;
+      } else {
+        rowHeight = state.fontSize * state.lineHeight;
+      }
 
+      // 추가 페이지 텍스트를 삭제 전에 저장 (Bug #2 fix)
+      const extraPageTexts = [];
+      document.querySelectorAll('.a4-paper-extra').forEach(paper => {
+        const cells = paper.querySelectorAll('.cell-editor');
+        const texts = [];
+        cells.forEach(c => texts.push(c.innerHTML));
+        extraPageTexts.push(texts);
+      });
+
+      // 개별 페이지 본문 렌더링 함수
+      function renderBody(containerEl, isExtraPage, savedTexts) {
         containerEl.innerHTML = '';
 
-        const availableHeight = isExtraPage ? 940 : 810;
-        let rowHeight;
-
+        // 줄 수 결정: numLines > 0이면 모든 페이지 동일, 자동이면 여유 높이에 맞춤
+        let numRows;
         if (state.numLines > 0) {
-          rowHeight = availableHeight / state.numLines;
-          state.fontSize = Math.max(10, Math.round(rowHeight / state.lineHeight));
-          els.slFs.value = state.fontSize;
-          els.valFs.textContent = state.fontSize;
+          numRows = state.numLines;
         } else {
-          rowHeight = state.fontSize * state.lineHeight;
+          const availableHeight = isExtraPage ? 940 : 810;
+          numRows = Math.floor(availableHeight / rowHeight);
         }
 
-        const maxRows = Math.floor(availableHeight / rowHeight);
-        const numRows = state.numLines > 0
-          ? (isExtraPage ? maxRows : state.numLines)
-          : maxRows;
+        // 래퍼로 감싸서 유효한 HTML 구조 유지 (Bug #4 fix)
+        const wrapper = document.createElement('div');
+        wrapper.className = 'lines-wrapper';
 
-        // <table> 기반 줄 렌더링
-        const table = document.createElement('table');
-        table.className = 'lines-table';
-
-        // 들여쓰기 안내선
+        // 들여쓰기 안내선 (table이 아닌 wrapper의 자식으로)
         if (state.showIndent) {
           const guide = document.createElement('div');
           guide.className = 'indent-guide';
           guide.style.left = state.indentPos + 'px';
-          table.appendChild(guide);
+          wrapper.appendChild(guide);
         }
+
+        const table = document.createElement('table');
+        table.className = 'lines-table';
 
         const tbody = document.createElement('tbody');
         for (let i = 0; i < numRows; i++) {
@@ -494,27 +527,44 @@
           editor.style.color = state.textColor;
           editor.style.lineHeight = rowHeight + 'px';
 
-          // 기존 텍스트 복원
-          if (savedTexts[i]) {
+          // 기존 텍스트 복원 (Bug #2 fix)
+          if (savedTexts && savedTexts[i]) {
             editor.innerHTML = savedTexts[i];
           }
+
+          // Enter 키로 다음 줄 이동, Shift+Enter는 셀 내 줄바꿈 (Bug #1 fix)
+          editor.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              const nextTr = tr.nextElementSibling;
+              if (nextTr) {
+                const nextEditor = nextTr.querySelector('.cell-editor');
+                if (nextEditor) nextEditor.focus();
+              }
+            }
+          });
 
           td.appendChild(editor);
           tr.appendChild(td);
           tbody.appendChild(tr);
         }
         table.appendChild(tbody);
-        containerEl.appendChild(table);
+        wrapper.appendChild(table);
+        containerEl.appendChild(wrapper);
       }
 
-      // 3) 1페이지 렌더링
-      renderBody(els.wsBody, false);
+      // 1페이지: 기존 텍스트 저장 후 렌더링
+      const firstPageCells = els.wsBody.querySelectorAll('.cell-editor');
+      const firstPageTexts = [];
+      firstPageCells.forEach(c => firstPageTexts.push(c.innerHTML));
+
+      renderBody(els.wsBody, false, firstPageTexts);
       els.a4paper.style.display = state.hideFirstPage ? 'none' : '';
 
-      // 4) 기존 추가 페이지 삭제
+      // 기존 추가 페이지 삭제
       document.querySelectorAll('.a4-paper-extra').forEach(p => p.remove());
 
-      // 5) 추가 페이지 생성
+      // 추가 페이지 생성 (저장된 텍스트 복원)
       for (let p = 0; p < state.extraPages; p++) {
         const paper = document.createElement('div');
         paper.className = 'a4-paper a4-paper-extra';
@@ -524,7 +574,7 @@
         paper.appendChild(body);
 
         els.previewPanel.appendChild(paper);
-        renderBody(body, true);
+        renderBody(body, true, extraPageTexts[p] || []);
       }
 
       applyFont();
@@ -562,7 +612,7 @@
     // 줄 간격
     els.slLh.addEventListener('input', () => {
       state.lineHeight = parseFloat(els.slLh.value);
-      els.valLh.textContent = state.lineHeight;
+      els.valLh.textContent = state.lineHeight.toFixed(1);
       renderLines();
     });
 
